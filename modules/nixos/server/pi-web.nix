@@ -9,7 +9,7 @@ let
   host = "127.0.0.1";
   port = "30141";
   backend = "${host}:${port}";
-  workspaceDir = "${config.users.users.tau.home}/pi-workspace";
+  workspaceDir = "${config.users.users.tau.home}";
   homeConfig = config.home-manager.users.tau;
   npm = homeConfig.programs.npm;
   npmBin = "${npm.settings.prefix}/bin";
