@@ -4,7 +4,7 @@
 
 | 主机 | 角色 | 目标磁盘 |
 | --- | --- | --- |
-| `vps-pi` | x86_64：Home Manager、Xray 客户端、pi-web、Nginx/ACME 和 Tailscale | `/dev/vda`（当前本机 `lsblk` 确认为 60 GiB） |
+| `vps-pi` | x86_64：Home Manager、Xray 客户端、pi-web 和 Nginx/ACME | `/dev/vda`（当前本机 `lsblk` 确认为 60 GiB） |
 | `vps-dev` | x86_64：开发服务器，Home Manager、Xray 客户端及开发工具 | `/dev/sda` |
 | `oracle-arm` | aarch64：Xray Reality 服务端 | `/dev/sda` |
 

@@ -79,7 +79,7 @@
 
 ## 首次安装
 
-**安装会清空目标磁盘。** 先备份服务器上的数据。以下示例安装 `vps-pi`，保留原 VPS 的 Home Manager、Xray 客户端、pi-web、Tailscale 和 Nginx/ACME；开发机使用下方的 [`vps-dev` 安装说明](#vps-dev-开发服务器)。
+**安装会清空目标磁盘。** 先备份服务器上的数据。以下示例安装 `vps-pi`，保留原 VPS 的 Home Manager、Xray 客户端、pi-web 和 Nginx/ACME；开发机使用下方的 [`vps-dev` 安装说明](#vps-dev-开发服务器)。
 
 当前本机 `lsblk` 确认 `/dev/vda` 为 60 GiB，但根 `/` 仍是 tmpfs，旧布局仍有 `/nix/persist`，并未部署仓库新版 ext4 根布局。对此必须先完成[旧布局迁移](#旧布局迁移到-ext4-根分区)中的备份和恢复准备，再执行安装；普通重建不能转换该布局。
 

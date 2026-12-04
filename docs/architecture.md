@@ -8,7 +8,7 @@
 4. `hosts/<name>/disko-fs.nix`：导入共用磁盘布局，声明目标磁盘和 BIOS / UEFI 等主机差异。
 5. `home/server-cli.nix` 组合两台 VPS 的共用用户软件。`vps-dev` 在自己的系统入口追加开发工具。
 
-`modules/nixos/server/default.nix` 组合用户、Nix、网络、安全、SOPS 与 SSH，并将默认时区设为 UTC。`modules/nixos/profiles/vps-client.nix` 在此基础上组合维护服务、Home Manager、用户 CLI 和 Xray 客户端。`vps-pi` 在主机入口启用 pi-web 与 Tailscale，`vps-dev` 追加开发工具与 nix-ld。`oracle-arm` 直接导入服务器底座、系统 CLI 和 Xray 服务端。
+`modules/nixos/server/default.nix` 组合用户、Nix、网络、安全、SOPS 与 SSH，并将默认时区设为 UTC。`modules/nixos/profiles/vps-client.nix` 在此基础上组合维护服务、Home Manager、用户 CLI 和 Xray 客户端。`vps-pi` 在主机入口启用 pi-web，`vps-dev` 追加开发工具与 nix-ld。`oracle-arm` 直接导入服务器底座、系统 CLI 和 Xray 服务端。
 
 | 文件 | 内容 |
 | --- | --- |
