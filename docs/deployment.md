@@ -5,14 +5,13 @@
 | 密钥 | 保存位置 | 用途 |
 | --- | --- | --- |
 | 用户 SSH 密钥 | 公钥直接写在 `modules/nixos/base/users.nix`；私钥密文在 `secrets/id_ed25519`，运行时在 `/run/secrets/id_ed25519` | `vps-pi`、`vps-dev` 和 `oracle-arm` 共用，用于 `tau` 登录和出站 SSH；运行时私钥属于 `tau`，权限为 `0600` |
-| pi-web 环境文件 | `secrets/server.env`（SOPS dotenv 密文），运行时在 `/run/secrets/pi-web.env`，root `0400` | 仅 `vps-pi` 使用：pi-web 登录密码及运行时环境变量，由 Podman 读取 |
-| Ignis Basic Auth | `secrets/ignis.htpasswd`（SOPS 密文），运行时由 sops-nix 提供给 Nginx | 仅 `oracle-arm` 使用：保护 `ob.nullcode.cc` 上的 Ignis vault |
+| pi-web 环境文件 | `secrets/server.env`（SOPS dotenv 密文），运行时在 `/run/secrets/pi-web.env`，root `0400` | 仅 `vps-pi` 使用：pi-web 登录密码及运行时环境变量，由 systemd 读取 |
 | 管理密钥（age） | 本机 `~/.config/sops/age/keys.txt`；服务器 `/home/tau/.config/sops/age/keys.txt` | 本机用 `sops` 创建、编辑 `secrets/`；服务器上 sops-nix 开机时用它解密 |
 | 服务器 SSH 主机密钥 | 服务器 `/etc/ssh/ssh_host_ed25519_key` | SSH 主机身份，不参与解密 |
 
 `.sops.yaml` 中只有 `admin` 一把 age 公钥，`modules/nixos/server/sops.nix` 只读取服务器上的 `keys.txt`（`sshKeyPaths = [ ]`），**文件缺失时激活失败**。用户 SSH 私钥只以 SOPS 密文进入仓库；age 私钥、SSH 主机私钥和明文用户私钥由你自己保存和备份。
 
-三台主机可共用用户登录密钥和 age admin key；**不同服务器不能复制使用同一 SSH 主机私钥**。安装文件按主机隔离到 `work/vps-pi/extra-files`、`work/vps-dev/extra-files` 和 `work/oracle-arm/extra-files`，不能把一台服务器的整个目录直接复制给另一台。`vps-dev` 仅使用共用 SSH 和 Xray 客户端 secrets，不导入 pi-web 或 Ignis 等应用 secrets。
+三台主机可共用用户登录密钥和 age admin key；**不同服务器不能复制使用同一 SSH 主机私钥**。安装文件按主机隔离到 `work/vps-pi/extra-files`、`work/vps-dev/extra-files` 和 `work/oracle-arm/extra-files`，不能把一台服务器的整个目录直接复制给另一台。`vps-dev` 仅使用共用 SSH 和 Xray 客户端 secrets。
 
 ## 准备
 
@@ -67,7 +66,6 @@
    sops updatekeys secrets/server.json
    sops updatekeys secrets/server.env
    sops updatekeys secrets/id_ed25519
-   sops updatekeys secrets/ignis.htpasswd
    ```
 
 5. 检查：
@@ -81,7 +79,7 @@
 
 ## 首次安装
 
-**安装会清空目标磁盘。** 先备份服务器上的数据。以下示例安装 `vps-pi`，保留原 VPS 的 Home Manager、Xray 客户端、pi-web、Podman、Nginx/ACME 等全部服务；开发机使用下方的 [`vps-dev` 安装说明](#vps-dev-开发服务器)。
+**安装会清空目标磁盘。** 先备份服务器上的数据。以下示例安装 `vps-pi`，保留原 VPS 的 Home Manager、Xray 客户端、pi-web、Tailscale 和 Nginx/ACME；开发机使用下方的 [`vps-dev` 安装说明](#vps-dev-开发服务器)。
 
 当前本机 `lsblk` 确认 `/dev/vda` 为 60 GiB，但根 `/` 仍是 tmpfs，旧布局仍有 `/nix/persist`，并未部署仓库新版 ext4 根布局。对此必须先完成[旧布局迁移](#旧布局迁移到-ext4-根分区)中的备份和恢复准备，再执行安装；普通重建不能转换该布局。
 
@@ -135,7 +133,7 @@ nix run .#install -- --flake .#vps-pi --target-host root@YOUR_PI_SERVER \
 
 `vps-dev` 为 `x86_64-linux`，使用独立的 `hosts/vps-dev/hardware-configuration.nix` 和 `hosts/vps-dev/disko-fs.nix`，目标磁盘为 `/dev/sda`。安装前在目标机运行 `lsblk` 核对设备，不能套用 `vps-pi` 的 `/dev/vda`。
 
-它与 `vps-pi` 共用 server/base 底座、maintenance、Home Manager 和 Xray 客户端。`hosts/vps-dev/home.nix` 导入原 VPS 的全部现有 home 模块，保留 GCC、GNU Make、uv、Git、Neovim、tmux、Node.js/npm，并额外导入 `home/cli/development.nix` 提供 Python 3、pkg-config、GDB。开发机不导入 pi-web、Podman、Nginx、ACME 或应用 secrets，无需准备 `secrets/server.env` 或 Ignis 凭据。
+它与 `vps-pi` 共用 `vps-client.nix`。开发机额外启用 nix-ld，并导入 `home/cli/development.nix` 提供 Python 3、pkg-config 和 GDB。该机只需要 SSH 和 Xray 客户端的密文。
 
 先按[准备](#准备)以 `install_host=vps-dev` 生成独立主机密钥并复制 age admin key，再安装（会清空 `/dev/sda`）：
 
@@ -149,16 +147,9 @@ nix run .#install -- --flake .#vps-dev --target-host root@YOUR_DEV_SERVER \
 
 ## Oracle Cloud Ampere ARM
 
-Oracle ARM 启用基础系统、系统 CLI 工具、SSH/SOPS、Xray Reality 服务端和 Podman Ignis；Home Manager 与通用维护模块暂未导入。`modules/nixos/base/cli.nix` 直接提供 Git、Neovim（含 `vi` / `vim` 命令）、tmux、curl、wget、rsync、jq、ripgrep、fd、file、tree、less、zip/unzip、htop、lsof、DNS 工具和 sops/age，重建后即可在普通用户与 root 的系统环境中使用。Xray 使用 `nixpkgs-unstable`。Ignis 使用 `docker.io/nobbe/ignis:latest`，不锁定镜像 digest，并在每次容器启动时拉取该标签的最新镜像（`pull = "always"`）；上游发布新版后，在服务器执行 `sudo systemctl restart podman-ignis.service` 即可更新。持久数据位于 `/home/tau/ignis/`：`vaults/` 保存笔记库，`data/` 保存插件管理与同步等状态，`obsidian-app/` 保存应用缓存；镜像和容器可写层仍位于 `/var/lib/containers/storage`。Nginx 在 `ob.nullcode.cc` 终止 TLS、启用 Basic Auth 和 WebSocket 代理。认证哈希保存在 `secrets/ignis.htpasswd` 的 SOPS 密文中，不要把明文密码写进 Nix 配置。
+Oracle ARM 启用服务器底座、系统 CLI 和 Xray Reality 服务端。`modules/nixos/base/cli.nix` 提供 Git、Neovim、tmux、网络诊断及 SOPS 工具。Xray 使用 `nixpkgs-unstable`。在 OCI 网络安全列表或 NSG 中，按访问范围放行 SSH 和 Xray 的 TCP 2333。
 
-部署前确认 `ob.nullcode.cc` 的 DNS 指向实例公网地址，并在 OCI 网络安全列表/NSG 放行 TCP 80、443；Xray 的 TCP 2333 也需按客户端访问范围开放。ACME 首次签发证书需要公网可达的 80/443。更换 Ignis 密码时，在本机安全终端交互生成 bcrypt 哈希并直接加密写入 SOPS 文件：
-
-```bash
-nix shell nixpkgs#apacheHttpd nixpkgs#sops -c bash -c \
-  'htpasswd -nB -C 12 admin | sops encrypt --input-type binary --output-type binary --filename-override secrets/ignis.htpasswd --output secrets/ignis.htpasswd /dev/stdin'
-```
-
-Oracle ARM 主机入口是 `.#oracle-arm`，目标平台为 `aarch64-linux`。默认磁盘写为 `/dev/sda`，但 OCI 实例的设备名可能因镜像和实例类型不同而变化；安装前在临时系统中执行 `lsblk`，再修改 [hosts/oracle-arm/disko-fs.nix](/home/tau/.config/flake/hosts/oracle-arm/disko-fs.nix:5)。
+Oracle ARM 主机入口是 `.#oracle-arm`，目标平台为 `aarch64-linux`。默认磁盘写为 `/dev/sda`，但 OCI 实例的设备名可能因镜像和实例类型不同而变化；安装前在临时系统中执行 `lsblk`，再修改 [hosts/oracle-arm/disko-fs.nix](../hosts/oracle-arm/disko-fs.nix)。
 
 从 x86_64 工作站安装时，先按准备步骤以 `install_host=oracle-arm` 准备独立主机密钥和 age 文件，再优先让目标机自己构建 ARM 系统：
 
@@ -181,18 +172,6 @@ nixos-rebuild test --flake .#oracle-arm --target-host tau@YOUR_ORACLE_IP --sudo
 nixos-rebuild switch --flake .#oracle-arm --target-host tau@YOUR_ORACLE_IP --sudo
 ```
 
-
-原先已经在 `/var/lib/ignis` 保存数据的机器，切换配置前需在 Oracle 主机上停止 Ignis 并复制数据。以下步骤适用于新路径尚无数据的首次迁移；若 `/home/tau/ignis` 已有数据，先备份并核对目录，避免覆盖同名文件：
-
-```bash
-sudo systemctl stop podman-ignis.service
-sudo install -d -m 0750 -o tau -g users /home/tau/ignis
-sudo cp -a /var/lib/ignis/. /home/tau/ignis/
-sudo chown -R tau:users /home/tau/ignis
-```
-
-然后执行上面的 `nixos-rebuild test` / `switch`，再运行 `sudo systemctl start podman-ignis.service`，检查原笔记库、插件和同步状态。旧目录保留用于回退；首次安装会自动创建新的空目录，无需复制。
-
 ## 旧布局迁移到 ext4 根分区
 
 旧版使用根 tmpfs、独立的 `/nix` 和 `/nix/persist` 保存状态。当前本机仍是此布局：`lsblk` 显示 `/dev/vda` 为 60 GiB，`findmnt /` 显示 tmpfs，磁盘上的 ext4 分区挂在 `/nix`；不能据此认为新版 ext4 `/` 已经部署。
@@ -205,25 +184,9 @@ sudo chown -R tau:users /home/tau/ignis
 
 主机配置由 `vps` 改名为 `vps-pi` 本身无需擦盘；仓库改名和修改 flake 输出不会立即改变正在运行的 hostname，需重建并激活才生效。上述备份重装是当前旧文件系统布局迁移的要求。
 
-## pi-web 切换到 Podman
+## vps-pi 的 pi-web
 
-`vps-pi` 的 pi-web 由 `podman-pi-web.service` 管理，镜像与持久化说明见[可选服务](services.md)。环境文件已经加密保存为 `secrets/server.env`，由 SOPS 在运行时解密到 `/run/secrets/pi-web.env`，Podman 启动时读取；服务器只需准备现有的 age 私钥，无需另外复制明文 `server.env`。后续使用 `sops edit secrets/server.env` 修改，保留 `PI_WEB_PASSWORD` 等变量，并使用不带 `export` 或值两侧引号的 `KEY=value` 格式。
-
-以下服务切换步骤适用于已采用 ext4 根布局的 `vps-pi`；若仍是根 tmpfs，先完成[旧布局迁移](#旧布局迁移到-ext4-根分区)。已运行旧版 npm 用户服务的机器，在 `vps-pi` 上以 `tau` 停止旧服务，释放 30141 端口：
-
-```bash
-systemctl --user disable --now pi-web.service
-```
-
-随后按下方的日常更新命令重建 `vps-pi`。Home Manager 会移除旧用户服务，NixOS 会启用 Podman 容器。检查新服务及 HTTPS 访问：
-
-```bash
-sudo systemctl status podman-pi-web.service
-sudo journalctl -u podman-pi-web.service -n 100 --no-pager
-curl -I https://pi.nullcode.cc
-```
-
-工作区 `/home/tau/pi-workspace` 由系统自动创建，容器只挂载这个目录，agent 配置、会话和项目分别保存在其中。旧的 `~/.pi`、skills 和项目保留在原处；需要复用时，应选择性复制普通文件到工作区，并避免依赖工作区外路径或指向 `/nix/store` 的符号链接。旧会话记录包含绝对工作路径，不会因复制会话文件而自动改成新路径；模型凭据也可在 Web 的 Models 面板重新配置。宿主机旧的 npm 安装可另行保留或卸载，容器不依赖它。
+重建后，以 `tau` 在目标机安装 npm 包并启动系统级 `pi-web.service`。安装命令、工作目录、环境文件与日志见[服务说明](services.md#pi-web)。
 
 ## 日常更新
 

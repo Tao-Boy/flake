@@ -25,7 +25,7 @@ proxy-off     # 清除当前终端代理变量并停止客户端
 proxy-status  # 查看客户端状态
 ```
 
-代理变量只作用于执行别名的终端，其他已经打开的终端和 Nix 守护进程不受影响；两台主机的开关相互独立。`vps-dev` 不导入 pi-web、Podman、Nginx、ACME 或应用 secrets，代理客户端不依赖这些服务。
+代理变量只作用于执行别名的终端，其他已经打开的终端和 Nix 守护进程不受影响；两台主机的开关相互独立。
 
 编辑客户端配置：
 
@@ -63,7 +63,7 @@ sops exec-file --no-fifo --filename server.json secrets/server.json \
 3. 两台客户端连接的 Oracle 公网地址；
 4. Oracle Cloud 安全列表和网络安全组中的 TCP 2333 入站规则。
 
-Oracle 配置默认把启动卷写为 `/dev/sda`，安装前先用 `lsblk` 核对设备。Xray 监听 TCP 2333，Ignis 通过共用 Nginx 模块监听 TCP 80/443；两者使用不同端口，可以同时运行。
+Oracle 配置默认把启动卷写为 `/dev/sda`，安装前先用 `lsblk` 核对设备。Xray 模块在主机防火墙放行 TCP 2333。
 
 ## 配置变更后的验证
 

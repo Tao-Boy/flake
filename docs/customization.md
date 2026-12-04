@@ -13,7 +13,7 @@ time.timeZone = "Asia/Shanghai";
 zramSwap.memoryPercent = 25;
 ```
 
-系统模块在 `modules/nixos/`，用户软件在 `home/`。主机入口先导入 `modules/nixos/server/default.nix` 中的共用底座，再逐项选择额外系统功能；用户软件在 `home.nix` 中选择。包使用 `pkgs.xxx` 或 `pkgsUnstable.xxx`。默认 UTC 时区可在主机入口直接覆盖，`system.stateVersion` 仍由每台主机单独保留。
+系统模块在 `modules/nixos/`，用户软件在 `home/`。两台 VPS 在主机入口导入 `modules/nixos/profiles/vps-client.nix`，再选择额外系统功能。共用用户软件在 `home/server-cli.nix` 中选择，主机专用软件通过 `home-manager.users.tau.imports` 添加。包使用 `pkgs.xxx` 或 `pkgsUnstable.xxx`。默认 UTC 时区可在主机入口直接覆盖，`system.stateVersion` 仍由每台主机单独保留。
 
 ## 硬件配置与网络
 
@@ -37,7 +37,7 @@ zramSwap.memoryPercent = 25;
 
 ## 新增机器
 
-复制 `hosts/vps-pi/` 为 `hosts/edge/`，分别在 `default.nix` 和 `home.nix` 中调整所需系统与用户模块的 imports；仅需开发环境时可从 `hosts/vps-dev/` 开始，避免带入 pi-web 等应用服务。为新机器准备独立硬件文件和磁盘文件，不要沿用其他实际机器的硬件配置。在 `outputs/default.nix` 的 `hosts` 表中增加一行：
+复制 `hosts/vps-pi/` 为 `hosts/edge/`，在 `default.nix` 中调整所需系统与用户模块的 imports；仅需开发环境时可从 `hosts/vps-dev/` 开始，避免带入 pi-web 等应用服务。为新机器准备独立硬件文件和磁盘文件，不要沿用其他实际机器的硬件配置。在 `outputs/default.nix` 的 `hosts` 表中增加一行：
 
 ```nix
 hosts = {
@@ -50,7 +50,9 @@ hosts = {
 
 表中的名字与 `hosts/<name>/` 目录同名，自动用作 `networking.hostName`。系统入口、架构和对应 `checks` 均由此生成。
 
-不需要 Home Manager 的机器删掉 `modules/nixos/base/home-manager.nix` 导入和 `home-manager.users.tau`；不需要 Xray 客户端的机器删掉 `modules/nixos/server/xray-client.nix`，不需要 Xray 服务端的机器删掉 `modules/nixos/server/xray-server.nix`。新机器按[安装说明](deployment.md#准备)生成自己的 SSH 主机密钥，并准备自己的磁盘布局。用户登录密钥和 age admin key 可共用，但不同服务器不能复制使用同一 SSH 主机私钥。
+只需基础系统的机器可直接导入 `modules/nixos/server`，再按需添加维护、Home Manager 或 Xray 模块。`hosts/oracle-arm/default.nix` 给出了直接选择服务端模块的例子。
+
+新机器按[安装说明](deployment.md#准备)生成自己的 SSH 主机密钥，并准备自己的磁盘布局。用户登录密钥和 age admin key 可共用，但不同服务器不能复制使用同一 SSH 主机私钥。
 
 当前声明 `vps-pi`、`vps-dev` 两台 x86_64 主机和 aarch64 的 `oracle-arm`；开发工具按 `hosts` 表中使用的架构自动提供，添加其他架构时需确认软件包可用性和启动布局。以下远程安装需先按[安装说明](deployment.md#准备)以 `install_host=edge` 准备 `work/edge/extra-files` 中的密钥：
 
