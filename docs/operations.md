@@ -15,14 +15,13 @@ nix flake check --no-write-lock-file                          # 构建当前架�
 
 ## 服务与网络
 
-三台主机检查共用系统服务；`proxy-status` 和 Home Manager 检查适用于 `vps-pi`、`vps-dev`，`podman-pi-web.service` 和 `podman-fast-note-sync.service` 仅在 `vps-pi` 上检查。`vps-dev` 不启用这些应用服务、Podman、Nginx、ACME 或应用 secrets。
+三台主机均可检查 SSH、fail2ban、Xray 和 SOPS。两台 x86 VPS 还可检查 Home Manager、chronyd 和 `proxy-status`。Xray 客户端在运行 `proxy-on` 前处于 inactive 属于正常状态。
 
 ```bash
 systemctl --failed
 journalctl -b -p warning
-systemctl status sshd fail2ban chronyd
+systemctl status sshd fail2ban
 systemctl status xray sops-install-secrets
-proxy-status
 networkctl status
 resolvectl status
 ip -br address
@@ -30,9 +29,18 @@ ip route
 ss -tulpn
 sudo nft list ruleset
 sudo fail2ban-client status sshd
-systemctl status home-manager-tau.service
-sudo systemctl status podman-pi-web.service
-sudo systemctl status podman-fast-note-sync.service
+```
+
+按主机角色补充检查：
+
+```bash
+# vps-pi 和 vps-dev
+systemctl status chronyd home-manager-tau.service
+proxy-status
+
+# vps-pi
+systemctl status pi-web.service nginx tailscaled
+curl -I https://pi.nullcode.cc
 ```
 
 修改用户名后替换 Home Manager 服务名。DHCP / RA 应提供地址、路由、DNS；服务商只支持静态配置时应主动在机器入口声明。软件防火墙与服务商防火墙须同时允许 SSH 端口。
@@ -73,6 +81,6 @@ sudo systemctl status nix-gc.timer fstrim.timer
 
 备份至少包括 `/home/tau`、`/etc/ssh/ssh_host_ed25519_key` 和 `/home/tau/.config/sops/age/keys.txt`；旧布局还需检查 `/nix/persist` 中的实际持久状态，详见[迁移说明](deployment.md#旧布局迁移到-ext4-根分区)。丢失主机密钥会改变 SSH 主机指纹，丢失 age 私钥会导致服务器无法解密仓库中的 secrets。安装命令会擦盘，已采用新布局的日常更新只运行 `nixos-rebuild`。
 
-`vps-pi` 的 Fast Note Sync 需一并备份 `/home/tau/fast-note-sync` 中的配置、认证密钥和数据库；先停止容器再复制目录，详见[服务说明](services.md#fast-note-sync-笔记同步)。
+`vps-pi` 的 pi-web 使用 `/home/tau` 作为工作目录。备份时包含隐藏的 `.pi/agent` 和项目文件。
 
 按主机分别备份 `/etc/ssh`，并使用独立的 `work/vps-pi/extra-files`、`work/vps-dev/extra-files`、`work/oracle-arm/extra-files`。不同服务器不能复制使用同一 SSH 主机私钥；用户登录密钥和 age admin key 仍可共用。
