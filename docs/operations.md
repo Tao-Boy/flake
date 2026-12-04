@@ -39,7 +39,7 @@ systemctl status chronyd home-manager-tau.service
 proxy-status
 
 # vps-pi
-systemctl status pi-web.service nginx tailscaled
+systemctl status pi-web.service nginx
 curl -I https://pi.nullcode.cc
 ```
 

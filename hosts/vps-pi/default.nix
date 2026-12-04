@@ -6,6 +6,5 @@
     ./disko-fs.nix # 磁盘分区
   ];
 
-  services.tailscale.enable = true;
   system.stateVersion = "26.05";
 }

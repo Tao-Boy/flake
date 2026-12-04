@@ -2,7 +2,7 @@
 
 | 主机 | 角色 |
 | --- | --- |
-| `vps-pi` | pi-web、Nginx/ACME、Tailscale 和按需启动的 Xray 客户端 |
+| `vps-pi` | pi-web、Nginx/ACME 和按需启动的 Xray 客户端 |
 | `vps-dev` | 开发环境和按需启动的 Xray 客户端 |
 | `oracle-arm` | Xray Reality 服务端，监听 TCP 2333 |
 
